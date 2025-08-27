@@ -25,6 +25,7 @@
  * #define LV_USE_DEMO_WIDGETS 1
  ******************************************************************************/
 #include "ui.h"
+#include "event.h"
 // #define DIRECT_MODE // Uncomment to enable full frame buffer
 
 /*******************************************************************************
@@ -77,38 +78,13 @@ static uint32_t bufSize;
 static lv_disp_draw_buf_t draw_buf;
 static lv_color_t *disp_draw_buf;
 static lv_disp_drv_t disp_drv;
+int LED1 = 25;
+int *pLED1 = &LED1;
 
-#define led1 26
-#define led2 22
-#define sw1 25
-#define poten1 33
-const int pwnPin = 14;
-
-void event_handle(lv_event_t *e)
-{
-  lv_event_code_t code = lv_event_get_code(e);
-  lv_obj_t *obj = lv_event_get_target(e);
-  if (obj == objects.onled_bt && code == LV_EVENT_CLICKED)
-  {
-    digitalWrite(led1, HIGH);
-  }
-  else if (obj == objects.offled_bt && code == LV_EVENT_CLICKED)
-  {
-    digitalWrite(led1, LOW);
-  }
-  else if (obj == objects.pwmslider)
-  {
-    analogWrite(pwnPin, (int)lv_slider_get_value(objects.pwmslider));
-  }
-  else if (obj == objects.holdled_bt && code == LV_EVENT_PRESSED)
-  {
-    digitalWrite(led2, HIGH);
-  }
-  else if (obj == objects.holdled_bt && code == LV_EVENT_RELEASED)
-  {
-    digitalWrite(led2, LOW);
-  }
-}
+int LED2 = 26;
+int *pLED2 = &LED2;
+int SW1= 14;
+int *pSW1 = &SW1;
 /* Display flushing */
 void my_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p)
 {
@@ -152,10 +128,8 @@ void my_touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data)
 void setup()
 {
   Serial.begin(115200);
-  pinMode(led1, OUTPUT);
-  pinMode(led2, OUTPUT);
-  pinMode(sw1, INPUT_PULLUP);
-  analogWriteResolution(10);
+  pinMode(LED1, OUTPUT);
+  pinMode(LED2, OUTPUT);
   // Serial.setDebugOutput(true);
   // while(!Serial);
   Serial.println("Arduino_GFX LVGL Widgets example");
@@ -238,34 +212,22 @@ void setup()
     //    //delay(1000);
 
     ui_init();
-    lv_obj_add_event_cb(objects.onled_bt, event_handle, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(objects.offled_bt, event_handle, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(objects.pwmslider, event_handle, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(objects.holdled_bt, event_handle, LV_EVENT_ALL, NULL);
+
+    lv_obj_add_event_cb(objects.onpump_bt, event_handler,LV_EVENT_CLICKED, pLED1);
+    lv_obj_add_event_cb(objects.offpump_bt, event_handler,LV_EVENT_CLICKED, pLED1);
+    lv_obj_add_event_cb(objects.on_off_pwm, event_handler,LV_EVENT_ALL,NULL);
+    lv_obj_add_event_cb(objects.adc_page, event_handler,LV_EVENT_CLICKED,NULL);
+    lv_obj_add_event_cb(objects.home_bt, event_handler,LV_EVENT_CLICKED,NULL);
+    lv_timer_create(get_sw_state, 100, NULL);
+    init_adc33_chart();
+    lv_timer_create(update_chart_adc_33, 500, NULL);
   }
 }
 
 void loop()
 {
   lv_timer_handler(); /* let the GUI do its work */
-
-  if (!digitalRead(sw1))
-  {
-
-    lv_led_on(objects.led_st);
-  }
-  else
-  {
-    lv_led_off(objects.led_st);
-  }
-
-  int adc = analogRead(poten1);
-  char array[10];
-  sprintf(array, "%d", adc);
-  const char *constCharpointer = array;
-  lv_bar_set_value(objects.adcval, analogRead(poten1), LV_ANIM_OFF);
-  lv_label_set_text(objects.adcval_txt, constCharpointer);
-
+  
 #ifdef DIRECT_MODE
 #if (LV_COLOR_16_SWAP != 0)
   gfx->draw16bitBeRGBBitmap(0, 0, (uint16_t *)disp_draw_buf, screenWidth, screenHeight);
